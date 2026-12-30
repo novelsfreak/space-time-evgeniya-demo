@@ -23,7 +23,7 @@ if(form){
  const params=new URLSearchParams(location.search);
  for(const k of ['level','service','area']){
    const v=params.get(k);
-   if(v && (k==='area'?['Forest Lake','Stretton','Sunnybank Hills'].includes(v):Array.from(get(k).options).some(o=>o.value===v)))get(k).value=v;
+   if(v && (k==='area'?['Forest Lake','Stretton','Sunnybank Hills','Parkinson','Drewvale','Calamvale','Algester'].includes(v):Array.from(get(k).options).some(o=>o.value===v)))get(k).value=v;
  }
  function sync(){
    const service=get('service').value;
