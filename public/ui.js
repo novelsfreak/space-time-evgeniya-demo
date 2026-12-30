@@ -42,8 +42,73 @@ if(form){
  sync();
  get('service').addEventListener('change',sync);
  const status=form.querySelector('[role=status]');
- form.addEventListener('submit',e=>{e.preventDefault();status.textContent='Preview complete. Nothing was sent or saved.'});
- form.addEventListener('input',()=>status.textContent='');
+ const send=form.querySelector('button');
+ const notice=get('delivery');
+ if(!window.enquiryKey){
+   notice.textContent='Enquiries are unavailable in this preview. Nothing will be sent.';
+ }else{
+   send.disabled=false;
+   notice.textContent='Test form only. Use sample details. Web3Forms will send this to the test inbox.';
+ }
+ for(const id of ['area','customer','email']){
+   const field=get(id);
+   field.addEventListener('input',()=>field.setCustomValidity(''));
+ }
+ let busy=false;
+ form.addEventListener('submit',async e=>{
+   e.preventDefault();
+   if(busy || !window.enquiryKey || !form.reportValidity())return;
+   const value=id=>get(id).value.trim();
+   for(const id of ['area','customer','email']){
+     if(!value(id)){
+       get(id).setCustomValidity('Please enter a value.');
+       get(id).reportValidity();
+       return;
+     }
+   }
+   if(get('botcheck').checked){
+     status.textContent='Submission blocked. Please refresh the page.';
+     return;
+   }
+   const service=get('service').selectedOptions[0].textContent;
+   const data={
+     access_key:window.enquiryKey,
+     subject:'[TEST] Space & Time enquiry — '+service,
+     from_name:'Space & Time website',
+     name:value('customer'),
+     email:value('email'),
+     Service:service,
+     Suburb:value('area'),
+     Frequency:value('frequency')
+   };
+   if(!get('care').hidden)data['The Flow level']=value('level') || 'Help me choose';
+   if(!get('sizeLabel').hidden && value('size'))data[get('sizePrompt').textContent]=value('size');
+   data.message=value('notes') || 'No additional details.';
+   busy=true;
+   send.disabled=true;
+   status.textContent='Sending your test enquiry…';
+   const controls=Array.from(form.elements).filter(el=>!el.disabled);
+   controls.forEach(el=>el.disabled=true);
+   try{
+     const body=new FormData();
+     for(const [key,field] of Object.entries(data))body.append(key,field);
+     const response=await fetch('https://api.web3forms.com/submit',{
+       method:'POST',headers:{Accept:'application/json'},
+       body,signal:AbortSignal.timeout(20000)
+     });
+     if(!response.ok || (await response.json()).success!==true)throw Error('Submission rejected');
+     form.reset();
+     status.textContent='Web3Forms accepted your test enquiry. Please check the test inbox.';
+   }catch{
+     status.textContent='We couldn’t confirm submission. Your details are still here. Check the test inbox before trying again.';
+   }finally{
+     controls.forEach(el=>el.disabled=false);
+     sync();
+     busy=false;
+     send.disabled=false;
+   }
+ });
+ form.addEventListener('input',()=>{if(!busy)status.textContent='';});
 }
 if(document.querySelector('main.home')){
  const header=document.querySelector('body > header');
